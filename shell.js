@@ -15,7 +15,9 @@ var I18N = {
     gInstall: 'Install Lulu', gMenu1: 'Open the browser menu (⋮ at the top).', gMenu2: 'Choose «Add to Home screen» or «Install app».', gMenu3: 'Tap «Add», then open Lulu from its icon.',
     gIphone: 'iPhone', gI1: 'Tap the Share button (the square with an arrow) at the bottom of Safari.', gI2: 'Scroll down and choose «Add to Home Screen».', gI3: 'Tap «Add» at the top, then open Lulu from its icon.',
     gIosNote: 'Use Safari. In Chrome on iPhone the Share button is at the top, next to the address.', gInApp: 'You opened the link inside another app. Open it in the phone browser first: tap ⋯ and choose «Open in browser» (Chrome on Android, Safari on iPhone).',
-    gPlay: 'Play without installing'
+    gPlay: 'Play without installing',
+    gChrome: 'Open in Chrome', gChromeNote: 'Opened Lulu from inside the Examora app? The install button only shows in Chrome itself: tap «Open in Chrome» and install from there.',
+    gCopy: 'Copy the link', gCopied: 'Link copied', gIosApp: 'Opened from inside the Examora app? Copy the link, open Safari, paste it in the address bar, then follow the steps above.'
   },
   ar: {
     noLink: 'Examora: حط رابط /exec بتاعك في config.js (سطر EXAMORA_EXEC).',
@@ -30,7 +32,9 @@ var I18N = {
     gInstall: 'ثبّت لولو', gMenu1: 'افتح قايمة المتصفح (⋮ فوق).', gMenu2: 'اختار «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».', gMenu3: 'دوس «إضافة»، وبعدين افتح لولو من الأيقونة.',
     gIphone: 'آيفون', gI1: 'دوس على زرار المشاركة (المربع اللي طالع منه سهم) تحت في Safari.', gI2: 'انزل لتحت واختار «إضافة إلى الشاشة الرئيسية» (Add to Home Screen).', gI3: 'دوس «إضافة» (Add) فوق، وبعدين افتح لولو من الأيقونة.',
     gIosNote: 'استخدم Safari. لو فاتح من Chrome على الآيفون، زرار المشاركة فوق جنب العنوان.', gInApp: 'انت فاتح الرابط من جوه تطبيق تاني. افتحه في متصفح الموبايل الأول: دوس على ⋯ واختار «فتح في المتصفح» (Chrome على أندرويد، Safari على الآيفون).',
-    gPlay: 'العب من غير تثبيت'
+    gPlay: 'العب من غير تثبيت',
+    gChrome: 'افتح في Chrome', gChromeNote: 'لو فتحت لولو من جوه تطبيق Examora، زرار «ثبّت لولو» مش بيظهر غير في Chrome نفسه: دوس «افتح في Chrome» وثبّتها من هناك.',
+    gCopy: 'انسخ الرابط', gCopied: 'الرابط اتنسخ', gIosApp: 'لو فاتح الصفحة من جوه تطبيق Examora: انسخ الرابط، افتح Safari، الصقه فوق في خانة العنوان، وكمّل الخطوات اللي فوق.'
   }
 };
 var EXEC_RE = /^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.\-]+|macros)\/s\/[A-Za-z0-9_\-]+\/exec$/;
@@ -161,6 +165,10 @@ function luluPlatform(ua, touch) {
   var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && touch > 1);
   return { ios: ios, inApp: /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|musical_ly|TikTok/i.test(ua), iosOther: ios && /CriOS|FxiOS|EdgiOS/i.test(ua) };
 }
+/** P9.264: an Android link that opens this page in Chrome itself (from the Examora app window or another app); falls back to the page. */
+function luluChromeLink(href, host, path, search) {
+  return 'intent://' + host + (path || '/') + (search || '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
+}
 /** The iPhone picture: two small phones, 1) the Share button at the bottom of Safari, 2) «Add to Home Screen» in the Share sheet. */
 function luluIosPicture(rtl) {   // rtl: step 1 on the right, the arrow points left (Arabic reads right to left)
   var hi = '#f5a623', ink = '#1d4e75';
@@ -199,14 +207,23 @@ function luluGuide(st, nav, onClose) {
   var a = el('section'), i = el('section');
   a.appendChild(el('h2', '', 'gAndroid'));
   var withBtn = steps(['gA1', 'gA2', 'gA3']), withMenu = steps(['gMenu1', 'gMenu2', 'gMenu3']), go = el('button', 'gGo', 'gInstall'); go.type = 'button';
-  a.appendChild(withBtn); a.appendChild(go); a.appendChild(withMenu);
+  // P9.264 (owner 2026-12-12): opened from inside the installed Examora app the page is not in Chrome itself, so no install button:
+  // «افتح في Chrome» opens this same page in Chrome (Android intent link), where the button works; the iPhone gets «انسخ الرابط» for Safari
+  var chromeNote = el('p', 'gNote', 'gChromeNote'), chrome = el('button', 'gGo', 'gChrome'); chrome.type = 'button';
+  a.appendChild(withBtn); a.appendChild(go); a.appendChild(withMenu); a.appendChild(chromeNote); a.appendChild(chrome);
   i.appendChild(el('h2', '', 'gIphone')); i.appendChild(steps(['gI1', 'gI2', 'gI3'])); i.appendChild(luluIosPicture(LANG === 'ar')); i.appendChild(el('p', 'gNote', 'gIosNote'));
+  var copy = el('button', 'gGo', 'gCopy'); copy.type = 'button'; i.appendChild(el('p', 'gNote', 'gIosApp')); i.appendChild(copy);
   if (P.ios) { box.appendChild(i); box.appendChild(a); } else { box.appendChild(a); box.appendChild(i); }   // the phone's own way first, the other below it
   var play = el('button', 'gPlay', 'gPlay'); play.type = 'button'; box.appendChild(play);
   g.appendChild(box); document.body.appendChild(g);
-  function sync() { var has = !!st.installEvt; withBtn.classList.toggle('hide', !has); go.classList.toggle('hide', !has); withMenu.classList.toggle('hide', has); }
+  function sync() { var has = !!st.installEvt; withBtn.classList.toggle('hide', !has); go.classList.toggle('hide', !has); withMenu.classList.toggle('hide', has); chromeNote.classList.toggle('hide', has || P.ios); chrome.classList.toggle('hide', has || P.ios); }
   sync();
   go.addEventListener('click', function () { var e = st.installEvt; if (!e) return; st.installEvt = null; sync(); try { e.prompt(); } catch (x) { } });
+  chrome.addEventListener('click', function () { var u = (typeof location !== 'undefined' && location) || {}; if (u.host) u.href = luluChromeLink(u.href, u.host, u.pathname, u.search); });
+  copy.addEventListener('click', function () {
+    var href = (typeof location !== 'undefined' && location && location.href) || '', done = function () { copy.textContent = t('gCopied'); };
+    try { if (nav.clipboard && nav.clipboard.writeText) { nav.clipboard.writeText(href).then(done, function () { }); return; } } catch (x) { }
+  });
   play.addEventListener('click', function () { g.classList.add('hide'); if (onClose) onClose(); });
   return { el: g, sync: sync, platform: P };
 }
